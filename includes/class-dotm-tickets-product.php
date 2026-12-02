@@ -17,6 +17,7 @@ class Dotm_Tickets_Product {
 	const META_EVENT    = '_dotmtickets_event_name';  // Sostituiscono le impostazioni generali, se compilati.
 	const META_DATE     = '_dotmtickets_event_date';
 	const META_PLACE    = '_dotmtickets_event_place';
+	const META_PROMO    = '_dotmtickets_promo';       // Riquadro promozionale nel PDF.
 
 	const MAX_PEOPLE = 50;
 
@@ -116,6 +117,14 @@ class Dotm_Tickets_Product {
 				'description' => __( 'The order stays "Awaiting approval" until you confirm it from WooCommerce → Tickets; the ticket is sent only then. Must be ordered on its own. Checkout fields are set in the settings.', 'dotmtickets' ),
 			)
 		);
+		woocommerce_wp_checkbox(
+			array(
+				'id'          => self::META_PROMO,
+				'label'       => __( 'Promo box in PDF', 'dotmtickets' ),
+				'value'       => $id && 'yes' === get_post_meta( $id, self::META_PROMO, true ) ? 'yes' : 'no',
+				'description' => __( 'Adds the promo box set in WooCommerce → Tickets → Settings (e.g. a discount for visitors) to this ticket.', 'dotmtickets' ),
+			)
+		);
 		echo '</div>';
 	}
 
@@ -144,6 +153,7 @@ class Dotm_Tickets_Product {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce verificato da WooCommerce.
 		$product->update_meta_data( self::META, isset( $_POST[ self::META ] ) ? 'yes' : 'no' );
 		$product->update_meta_data( self::META_APPROVAL, isset( $_POST[ self::META_APPROVAL ] ) ? 'yes' : 'no' );
+		$product->update_meta_data( self::META_PROMO, isset( $_POST[ self::META_PROMO ] ) ? 'yes' : 'no' );
 		if ( isset( $_POST[ self::META_PEOPLE ] ) ) {
 			$product->update_meta_data( self::META_PEOPLE, min( self::MAX_PEOPLE, max( 1, absint( $_POST[ self::META_PEOPLE ] ) ) ) );
 		}
@@ -203,6 +213,13 @@ class Dotm_Tickets_Product {
 	 */
 	public static function people( $product_id ) {
 		return max( 1, (int) get_post_meta( $product_id, self::META_PEOPLE, true ) );
+	}
+
+	/**
+	 * Il biglietto mostra il riquadro promozionale (se è configurato nelle impostazioni).
+	 */
+	public static function has_promo( $product_id ) {
+		return 'yes' === get_post_meta( $product_id, self::META_PROMO, true ) && Dotm_Tickets_Settings::promo_enabled();
 	}
 
 	public static function requires_approval( $product_id ) {

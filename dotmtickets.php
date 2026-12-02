@@ -3,7 +3,7 @@
  * Plugin Name:          dotm Tickets
  * Plugin URI:           https://github.com/dotmdotit/wp_tickets
  * Description:          QR code tickets for WooCommerce: PDF tickets attached to the order emails, mobile check-in scanner for staff, manual approval of free accreditations and an admin dashboard.
- * Version:              2.0.7
+ * Version:              2.1.0
  * Author:               dotm.it
  * Author URI:           https://dotm.it
  * License:              MIT
@@ -22,7 +22,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'DOTMTICKETS_VERSION', '2.0.7' );
+define( 'DOTMTICKETS_VERSION', '2.1.0' );
 define( 'DOTMTICKETS_FILE', __FILE__ );
 define( 'DOTMTICKETS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'DOTMTICKETS_URL', plugin_dir_url( __FILE__ ) );

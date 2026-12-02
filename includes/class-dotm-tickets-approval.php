@@ -24,6 +24,7 @@ class Dotm_Tickets_Approval {
 	const CLASSIC_TAX      = 'billing_dmt_tax_code';
 
 	const META_RECEIVED_SENT = '_dotmtickets_received_sent';
+	const META_ADMIN_SENT    = '_dotmtickets_admin_sent';
 
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'register_status' ) );
@@ -40,6 +41,10 @@ class Dotm_Tickets_Approval {
 		// Ordine pagato (o a costo zero) con un prodotto da approvare: resta in attesa di approvazione.
 		add_filter( 'woocommerce_payment_complete_order_status', array( __CLASS__, 'payment_complete_status' ), 20, 3 );
 		add_action( 'woocommerce_order_status_' . self::STATUS, array( __CLASS__, 'send_received_email' ), 20, 2 );
+		// WooCommerce invia «Nuovo ordine» solo verso In lavorazione / Completato / In attesa: per le richieste lo inviamo noi.
+		add_action( 'woocommerce_order_status_' . self::STATUS, array( __CLASS__, 'send_admin_email' ), 10, 2 );
+		add_filter( 'woocommerce_email_subject_new_order', array( __CLASS__, 'admin_email_subject' ), 20, 2 );
+		add_filter( 'woocommerce_email_heading_new_order', array( __CLASS__, 'admin_email_heading' ), 20, 2 );
 		add_action( 'woocommerce_thankyou', array( __CLASS__, 'thankyou_notice' ), 5 );
 
 		// Il prodotto da approvare va ordinato da solo, senza altri prodotti nel carrello.
@@ -338,6 +343,43 @@ class Dotm_Tickets_Approval {
 			$order->update_meta_data( self::META_RECEIVED_SENT, 1 );
 			$order->save_meta_data();
 		}
+	}
+
+	/**
+	 * Mail «Nuovo ordine» di WooCommerce agli amministratori (destinatari delle sue impostazioni) per ogni nuova richiesta.
+	 */
+	public static function send_admin_email( $order_id, $order = null ) {
+		$order = $order instanceof WC_Order ? $order : wc_get_order( $order_id );
+		if ( ! $order || $order->get_meta( self::META_ADMIN_SENT ) || ! apply_filters( 'dotmtickets_approval_admin_email', true, $order ) ) {
+			return;
+		}
+		$emails = WC()->mailer()->get_emails();
+		if ( empty( $emails['WC_Email_New_Order'] ) ) {
+			return;
+		}
+		$order->update_meta_data( self::META_ADMIN_SENT, 1 );
+		$order->save_meta_data();
+		$emails['WC_Email_New_Order']->trigger( $order->get_id(), $order );
+	}
+
+	public static function admin_email_subject( $subject, $order ) {
+		if ( $order instanceof WC_Order && $order->has_status( self::STATUS ) ) {
+			$activity = self::get_data( $order )['activity'];
+			$subject  = sprintf(
+				/* translators: 1: site name, 2: order number */
+				__( '[%1$s] New request awaiting approval – order #%2$s', 'dotmtickets' ),
+				wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
+				$order->get_order_number()
+			) . ( $activity ? ' (' . $activity . ')' : '' );
+		}
+		return $subject;
+	}
+
+	public static function admin_email_heading( $heading, $order ) {
+		if ( $order instanceof WC_Order && $order->has_status( self::STATUS ) ) {
+			return __( 'New request awaiting approval', 'dotmtickets' );
+		}
+		return $heading;
 	}
 
 	public static function thankyou_notice( $order_id ) {

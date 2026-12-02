@@ -80,6 +80,7 @@ class Dotm_Tickets_PDF {
 				'event'        => Dotm_Tickets_Product::event( $ticket->product_id ),
 				'valid_dates'  => $dates ? ucfirst( Dotm_Tickets::format_dates( $dates ) ) : '',
 				'people'       => Dotm_Tickets_Product::people( $ticket->product_id ),
+				'promo'        => Dotm_Tickets_Product::has_promo( $ticket->product_id ),
 				'number'       => $n + 1,
 				'total'        => $total,
 				'price'        => self::price_label( $price, $order->get_currency() ),
@@ -140,6 +141,7 @@ class Dotm_Tickets_PDF {
 			'site_name' => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
 			'band'      => self::image_data_uri( (int) Dotm_Tickets_Settings::get( 'band_id' ) ),
 			'sponsors'  => self::sponsors(),
+			'promo'     => self::promo(),
 			'color'     => $color,
 			'on_color'  => self::contrast_color( $color ),
 			// Colore per testi su bianco: il colore stesso, oppure grigio scuro se è troppo chiaro.
@@ -269,6 +271,31 @@ class Dotm_Tickets_PDF {
 	}
 
 	/**
+	 * Riquadro promozionale delle impostazioni (vuoto se non configurato).
+	 *
+	 * @return array{image: string, color: string, on_color: string, tint: string, title: string, highlight: string, label: string, text: string, note: string}|array
+	 */
+	public static function promo() {
+		if ( ! Dotm_Tickets_Settings::promo_enabled() ) {
+			return array();
+		}
+		$color = Dotm_Tickets_Settings::promo_color();
+		$promo = array(
+			'image'     => self::image_data_uri( (int) Dotm_Tickets_Settings::get( 'promo_image_id' ) ),
+			'color'     => $color,
+			'on_color'  => self::contrast_color( $color ),
+			'ink'       => '#ffffff' === self::contrast_color( $color ) ? $color : '#2b2b2b',
+			'tint'      => self::tint( $color, 0.93 ),
+			'title'     => trim( (string) Dotm_Tickets_Settings::get( 'promo_title' ) ),
+			'highlight' => trim( (string) Dotm_Tickets_Settings::get( 'promo_highlight' ) ),
+			'label'     => trim( (string) Dotm_Tickets_Settings::get( 'promo_highlight_label' ) ),
+			'text'      => wp_kses( (string) Dotm_Tickets_Settings::get( 'promo_text' ), Dotm_Tickets_Settings::promo_tags() ),
+			'note'      => trim( (string) Dotm_Tickets_Settings::get( 'promo_note' ) ),
+		);
+		return apply_filters( 'dotmtickets_pdf_promo', $promo );
+	}
+
+	/**
 	 * Mescola il colore con il bianco ($ratio = quota di bianco, 0..1).
 	 */
 	public static function tint( $hex, $ratio ) {
@@ -358,7 +385,8 @@ class Dotm_Tickets_PDF {
 	}
 
 	/**
-	 * Anteprima dalle impostazioni: un biglietto di esempio a ingresso singolo e uno su due giorni per due persone.
+	 * Anteprima dalle impostazioni: un biglietto di esempio a ingresso singolo (con il riquadro promozionale,
+	 * se configurato) e uno su due giorni per due persone.
 	 */
 	public static function preview() {
 		check_admin_referer( 'dotmtickets_preview' );
@@ -386,6 +414,7 @@ class Dotm_Tickets_PDF {
 				'product_name' => __( 'Sample ticket', 'dotmtickets' ),
 				'valid_dates'  => '',
 				'people'       => 1,
+				'promo'        => true,
 				'number'       => 1,
 				'price'        => self::price_label( 10, get_woocommerce_currency() ),
 			),
@@ -396,6 +425,7 @@ class Dotm_Tickets_PDF {
 				'product_name' => __( 'Two-day pass for two people', 'dotmtickets' ),
 				'valid_dates'  => ucfirst( Dotm_Tickets::format_dates( $days ) ),
 				'people'       => 2,
+				'promo'        => false,
 				'number'       => 2,
 				'price'        => self::price_label( 0, get_woocommerce_currency() ),
 			),

@@ -47,6 +47,13 @@ class Dotm_Tickets_Settings {
 			'text_rules_days'          => '',
 			'text_rules_people'        => '',
 			'text_rules_people_days'   => '',
+			'promo_image_id'           => 0,
+			'promo_color'              => '',
+			'promo_title'              => '',
+			'promo_highlight'          => '',
+			'promo_highlight_label'    => '',
+			'promo_text'               => '',
+			'promo_note'               => '',
 			'approval_activities'      => '',
 			'approval_activity_label'  => '',
 			'approval_tax_field'       => 'off',
@@ -117,6 +124,33 @@ class Dotm_Tickets_Settings {
 		return $list;
 	}
 
+	/**
+	 * Il riquadro promozionale ha almeno un testo principale.
+	 */
+	public static function promo_enabled() {
+		return '' !== trim( (string) self::get( 'promo_highlight' ) ) || '' !== trim( (string) self::get( 'promo_text' ) );
+	}
+
+	/**
+	 * Colore del riquadro promozionale: il suo, altrimenti il colore principale.
+	 */
+	public static function promo_color() {
+		$color = sanitize_hex_color( (string) self::get( 'promo_color' ) );
+		return $color ? $color : self::color();
+	}
+
+	/**
+	 * Tag ammessi nel testo del riquadro promozionale.
+	 */
+	public static function promo_tags() {
+		return array(
+			'strong' => array(),
+			'b'      => array(),
+			'em'     => array(),
+			'br'     => array(),
+		);
+	}
+
 	public static function sponsor_ids() {
 		return array_values( array_filter( array_map( 'absint', explode( ',', (string) self::get( 'sponsor_ids' ) ) ) ) );
 	}
@@ -137,7 +171,7 @@ class Dotm_Tickets_Settings {
 		$input = is_array( $input ) ? $input : array(); // options.php ha già tolto gli slash.
 		$out   = self::defaults();
 
-		foreach ( array( 'event_name', 'event_date', 'event_place', 'footer', 'sponsors_title', 'approval_activity_label', 'approval_tax_label' ) as $key ) {
+		foreach ( array( 'event_name', 'event_date', 'event_place', 'footer', 'sponsors_title', 'promo_title', 'promo_highlight', 'promo_highlight_label', 'promo_note', 'approval_activity_label', 'approval_tax_label' ) as $key ) {
 			$out[ $key ] = sanitize_text_field( $input[ $key ] ?? '' );
 		}
 		foreach ( array( 'text_how_to', 'text_rules', 'text_rules_days', 'text_rules_people', 'text_rules_people_days', 'approval_activities' ) as $key ) {
@@ -146,6 +180,11 @@ class Dotm_Tickets_Settings {
 
 		$color        = sanitize_hex_color( $input['color'] ?? '' );
 		$out['color'] = $color ? $color : self::DEFAULT_COLOR;
+
+		$promo_color        = sanitize_hex_color( $input['promo_color'] ?? '' );
+		$out['promo_color'] = $promo_color ? $promo_color : '';
+		$out['promo_text']  = trim( wp_kses( (string) ( $input['promo_text'] ?? '' ), self::promo_tags() ) );
+		$out['promo_image_id'] = absint( $input['promo_image_id'] ?? 0 );
 
 		$out['logo_id']     = absint( $input['logo_id'] ?? 0 );
 		$out['band_id']     = absint( $input['band_id'] ?? 0 );
@@ -256,8 +295,30 @@ class Dotm_Tickets_Settings {
 				?>
 			</table>
 
+			<h2><?php esc_html_e( 'Promo box', 'dotmtickets' ); ?></h2>
+			<p class="description"><?php esc_html_e( 'Optional box below the ticket, e.g. a discount or a gift for visitors. It is shown only on products with "Promo box in PDF" checked, and only if the highlight or the text is filled in.', 'dotmtickets' ); ?></p>
+			<table class="form-table" role="presentation">
+				<?php
+				self::image_row( $name( 'promo_image_id' ), __( 'Image', 'dotmtickets' ), (int) $s['promo_image_id'], __( 'Optional, on the left of the box (about 60 × 38 mm, e.g. 720 × 456 px). PNG or JPG.', 'dotmtickets' ) );
+				?>
+				<tr>
+					<th scope="row"><label for="dmt-promo-color"><?php esc_html_e( 'Box color', 'dotmtickets' ); ?></label></th>
+					<td>
+						<input type="text" id="dmt-promo-color" class="dmt-color" name="<?php echo esc_attr( $name( 'promo_color' ) ); ?>" value="<?php echo esc_attr( $s['promo_color'] ); ?>">
+						<p class="description"><?php esc_html_e( 'Border, title and highlight. If empty, the main color is used.', 'dotmtickets' ); ?></p>
+					</td>
+				</tr>
+				<?php
+				self::text_row( $name( 'promo_title' ), __( 'Title', 'dotmtickets' ), $s['promo_title'], __( 'e.g. Reserved for visitors', 'dotmtickets' ) );
+				self::text_row( $name( 'promo_highlight' ), __( 'Highlight', 'dotmtickets' ), $s['promo_highlight'], __( 'e.g. 10%', 'dotmtickets' ), __( 'Big text in the coloured strip.', 'dotmtickets' ) );
+				self::text_row( $name( 'promo_highlight_label' ), __( 'Highlight label', 'dotmtickets' ), $s['promo_highlight_label'], __( 'e.g. discount', 'dotmtickets' ), __( 'Next to the highlight, in capitals.', 'dotmtickets' ) );
+				self::textarea_row( $name( 'promo_text' ), __( 'Text', 'dotmtickets' ), $s['promo_text'], __( 'e.g. Buying at least <strong>2 bottles</strong> at the event shop', 'dotmtickets' ), __( 'Below the strip. Allowed tags: <strong>, <em>, <br>.', 'dotmtickets' ) );
+				self::text_row( $name( 'promo_note' ), __( 'Note', 'dotmtickets' ), $s['promo_note'], __( 'e.g. Show this ticket at the checkout', 'dotmtickets' ), __( 'Small framed line at the bottom of the box.', 'dotmtickets' ) );
+				?>
+			</table>
+
 			<h2><?php esc_html_e( 'Manual approval', 'dotmtickets' ); ?></h2>
-			<p class="description"><?php esc_html_e( 'For products with "Requires approval" checked (e.g. free accreditations for press or trade). The order waits in "Awaiting approval" until you confirm it from the Tickets page; only then the ticket is sent.', 'dotmtickets' ); ?></p>
+			<p class="description"><?php esc_html_e( 'For products with "Requires approval" checked (e.g. free accreditations for press or trade). The order waits in "Awaiting approval" until you confirm it from the Tickets page; only then the ticket is sent. Each new request is notified with the WooCommerce "New order" email.', 'dotmtickets' ); ?></p>
 			<table class="form-table" role="presentation">
 				<?php
 				self::textarea_row( $name( 'approval_activities' ), __( 'Types of activity', 'dotmtickets' ), $s['approval_activities'], __( "Journalist\nBlogger\nRetailer\nOther", 'dotmtickets' ), __( 'One per line. Customers must choose one at checkout. Leave empty to not ask.', 'dotmtickets' ) );
